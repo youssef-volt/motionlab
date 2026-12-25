@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>motionlab - motion profiles and the error that follows them</title>
+<style>
+  :root { color-scheme: light dark; }
+  body { margin: 0 auto; max-width: 62rem; padding: 3rem 1.5rem 6rem;
+         font: 16px/1.6 -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+         color: #1a1a1a; background: #fdfdfb; }
+  h1 { font-size: 2rem; margin: 0 0 .4rem; letter-spacing: -.02em; }
+  h1 span { color: #888; font-weight: 400; }
+  p.lede { font-size: 1.1rem; color: #333; margin: 0 0 2.5rem; }
+  h2 { font-size: 1.35rem; margin: 3rem 0 .6rem; padding-top: 1.5rem; border-top: 1px solid #e5e5e0; }
+  p { margin: .7rem 0; }
+  table { border-collapse: collapse; margin: 1.2rem 0; font-variant-numeric: tabular-nums;
+          font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; font-size: .86rem; }
+  th, td { padding: .34rem .7rem; border-bottom: 1px solid #e8e8e3; text-align: right; }
+  th { text-align: right; font-weight: 600; color: #444; border-bottom: 2px solid #ccc; }
+  th:first-child, td:first-child { text-align: left; }
+  tr:hover td { background: #f4f4ef; }
+  code { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: .88em;
+         background: #f0f0ea; padding: .1em .35em; border-radius: 3px; }
+  strong { font-weight: 650; }
+  ul { margin: .8rem 0; padding-left: 1.3rem; }
+  li { margin: .45rem 0; }
+  footer { margin-top: 4rem; padding-top: 1rem; border-top: 1px solid #e5e5e0; color: #777;
+           font-size: .85rem; }
+  @media (prefers-color-scheme: dark) {
+    body { color: #e8e8e3; background: #14140f; }
+    p.lede { color: #ccc; } h2 { border-top-color: #2c2c26; }
+    th, td { border-bottom-color: #2c2c26; } th { color: #bbb; border-bottom-color: #444; }
+    tr:hover td { background: #1e1e18; } code { background: #23231c; }
+    footer { border-top-color: #2c2c26; color: #888; }
+  }
+</style>
+</head>
+<body>
+<h1>motionlab <span>- motion profiles and the error that follows them</span></h1>
+<p class="lede">How fast can an axis get there, and how far off the path is it while it tries: the acceleration-limited and jerk-limited profiles in closed form, the sampled command stream a drive actually receives, and the following error that comes out. Every number below is generated from the model in this repository.</p>
+
+<h2>The acceleration-limited profile</h2>
+<table>
+<thead><tr><th>move, mm</th><th>peak speed, mm/s</th><th>time, ms</th><th>closed form, ms</th><th>difference, ns</th><th>cruises</th></tr></thead>
+<tbody>
+<tr><td>300</td><td>250.0</td><td>1325.0</td><td>1325.0</td><td>0.00</td><td>yes</td></tr>
+<tr><td>50</td><td>250.0</td><td>325.0</td><td>325.0</td><td>0.00</td><td>yes</td></tr>
+<tr><td>10</td><td>141.4</td><td>141.4</td><td>141.4</td><td>0.00</td><td><strong>no</strong></td></tr>
+</tbody></table>
+<p>A move long enough to reach the speed limit takes <code>d/v + v/a</code>; a shorter one never gets there, turns over at <code>sqrt(d a)</code>, and takes <code>2 sqrt(d/a)</code>. The two forms meet at <code>d = v^2/a</code>, which is 31.2 mm on this axis. The 50 mm row sits just above that boundary, so its cruise is only 75 ms and most of the move is ramp; the 10 mm row is below it and never reaches the speed limit at all. The difference column is the code against the written-out form, not the code against itself.</p>
+<h2>The same moves with a jerk limit</h2>
+<table>
+<thead><tr><th>move, mm</th><th>peak speed, mm/s</th><th>peak accel, m/s²</th><th>time, ms</th><th>segments</th><th>accel-limited, ms</th><th>cost, ms</th><th>cost</th></tr></thead>
+<tbody>
+<tr><td>300</td><td>250.0</td><td>2.00</td><td>1365.0</td><td>7</td><td>1325.0</td><td>+40.0</td><td>3.0%</td></tr>
+<tr><td>50</td><td>250.0</td><td>2.00</td><td>365.0</td><td>7</td><td>325.0</td><td>+40.0</td><td>12.3%</td></tr>
+<tr><td>10</td><td>107.0</td><td>2.00</td><td>187.0</td><td>6</td><td>141.4</td><td>+45.5</td><td>32.2%</td></tr>
+</tbody></table>
+<p>The jerk limit costs time at both ends of the move, and the short move pays for it twice over: it never reaches the speed limit either. The segment count is the shape of the answer - seven when there is a cruise, six when the speed limit is missed but the acceleration limit is reached, four when neither is.</p>
+<h2>Where the jerk limit stops binding</h2>
+<table>
+<thead><tr><th>jerk limit, m/s³</th><th>peak speed, mm/s</th><th>peak accel, m/s²</th><th>time, ms</th><th>over accel-limited, µs</th></tr></thead>
+<tbody>
+<tr><td>5</td><td>250.0</td><td>2.000</td><td>1647.214</td><td>322213.6</td></tr>
+<tr><td>10</td><td>250.0</td><td>2.000</td><td>1516.228</td><td>191227.8</td></tr>
+<tr><td>16</td><td>250.0</td><td>2.000</td><td>1450.000</td><td>125000.0</td></tr>
+<tr><td>20</td><td>250.0</td><td>2.000</td><td>1425.000</td><td>100000.0</td></tr>
+<tr><td>30</td><td>250.0</td><td>2.000</td><td>1391.667</td><td>66666.7</td></tr>
+<tr><td>50</td><td>250.0</td><td>2.000</td><td>1365.000</td><td>40000.0</td></tr>
+<tr><td>100</td><td>250.0</td><td>2.000</td><td>1345.000</td><td>20000.0</td></tr>
+<tr><td>300</td><td>250.0</td><td>2.000</td><td>1331.667</td><td>6666.7</td></tr>
+<tr><td>1000</td><td>250.0</td><td>2.000</td><td>1327.000</td><td>2000.0</td></tr>
+<tr><td>10000</td><td>250.0</td><td>2.000</td><td>1325.200</td><td>200.0</td></tr>
+<tr><td>100000</td><td>250.0</td><td>2.000</td><td>1325.020</td><td>20.0</td></tr>
+</tbody></table>
+<p>Two limits bind in turn. Below <code>a^2/v</code> = 16 m/s³ the acceleration limit is never reached and the profile is a triangle in jerk; above it the acceleration limit binds and only the ends of the ramp are rounded. The last row is 20.0 µs over the acceleration-limited time and falling as <code>1/j</code>, which is the check that the two profiles are the same family: raise the jerk limit and the jerk-limited answer has to come back to the accel-limited one. Nothing here is a design number: a real machine sits somewhere on this table, and which row it sits on is a question about its drive, not about this model.</p>
+<h2>What the servo actually sees</h2>
+<table>
+<thead><tr><th>update period, ms</th><th>mean error in cruise, µm</th><th>closed form, µm</th><th>difference, µm</th><th>one count reads as, mm/s</th></tr></thead>
+<tbody>
+<tr><td>0.10</td><td>5011.7</td><td>5012.5</td><td>-0.8</td><td>12.50</td></tr>
+<tr><td>0.25</td><td>5030.0</td><td>5031.2</td><td>-1.2</td><td>5.00</td></tr>
+<tr><td>0.50</td><td>5061.7</td><td>5062.5</td><td>-0.8</td><td>2.50</td></tr>
+<tr><td>1.00</td><td>5124.2</td><td>5125.0</td><td>-0.8</td><td>1.25</td></tr>
+<tr><td>2.00</td><td>5249.2</td><td>5250.0</td><td>-0.8</td><td>0.62</td></tr>
+<tr><td>4.00</td><td>5499.2</td><td>5500.0</td><td>-0.8</td><td>0.31</td></tr>
+<tr><td>8.00</td><td>5999.2</td><td>6000.0</td><td>-0.8</td><td>0.16</td></tr>
+</tbody></table>
+<p>The controller only sees a new reference every update period, so the reference it follows is a staircase and the staircase lags the curve by half a period on average. That is the second term in the closed form, <code>v (1 - ff) / Kp + v T / 2</code>, and it is not a small correction: at 1 ms it adds 125 µm to the 5 mm the gain alone would leave, and at 8 ms it is a millimetre. The loop is the same in every row - Kp, tau and the simulation step are fixed - so the whole movement in the first column is the update period, and the last column is the price of getting the update period down: one encoder count over a shorter period is a larger velocity, so a fast update buys tracking accuracy with speed noise.</p>
+<p>A move that starts and ends at rest has one mercy: the end-point error of a sampled velocity nearly cancels, because the left-hand rule&#x27;s first-order term goes as the velocity at the two ends and both are zero. What survives is set by whether the update period divides the move time at all - when it does, the end-point error is zero to the last digit of a double, and when it does not, the partial last period leaves a residue of a couple of micrometres. <code>motionlab.motion.sample</code> computes both rules and the suite holds both of those, which is why the design number here is the error in cruise, not the error at the end.</p>
+<h2>The error that follows the profile</h2>
+<table>
+<thead><tr><th>Kp, 1/s</th><th>feedforward</th><th>closed form, µm</th><th>simulated, µm</th><th>difference, nm</th></tr></thead>
+<tbody>
+<tr><td>10</td><td>0.0</td><td>+25000.00</td><td>+24999.65</td><td>352.5</td></tr>
+<tr><td>10</td><td>0.5</td><td>+12500.00</td><td>+12499.83</td><td>166.4</td></tr>
+<tr><td>10</td><td>0.9</td><td>+2500.00</td><td>+2499.98</td><td>17.6</td></tr>
+<tr><td>10</td><td>1.0</td><td>+0.00</td><td>+0.02</td><td>19.6</td></tr>
+<tr><td>20</td><td>0.0</td><td>+12500.00</td><td>+12500.00</td><td>0.0</td></tr>
+<tr><td>20</td><td>0.5</td><td>+6250.00</td><td>+6250.00</td><td>0.0</td></tr>
+<tr><td>20</td><td>0.9</td><td>+1250.00</td><td>+1250.00</td><td>0.0</td></tr>
+<tr><td>20</td><td>1.0</td><td>+0.00</td><td>+0.00</td><td>0.0</td></tr>
+<tr><td>50</td><td>0.0</td><td>+5000.00</td><td>+5000.00</td><td>0.0</td></tr>
+<tr><td>50</td><td>0.5</td><td>+2500.00</td><td>+2500.00</td><td>0.0</td></tr>
+<tr><td>50</td><td>0.9</td><td>+500.00</td><td>+500.00</td><td>0.0</td></tr>
+<tr><td>50</td><td>1.0</td><td>+0.00</td><td>-0.00</td><td>0.0</td></tr>
+<tr><td>100</td><td>0.0</td><td>+2500.00</td><td>+2500.00</td><td>0.0</td></tr>
+<tr><td>100</td><td>0.5</td><td>+1250.00</td><td>+1250.00</td><td>0.0</td></tr>
+<tr><td>100</td><td>0.9</td><td>+250.00</td><td>+250.00</td><td>0.0</td></tr>
+<tr><td>100</td><td>1.0</td><td>+0.00</td><td>-0.00</td><td>0.0</td></tr>
+</tbody></table>
+<p>At constant velocity the lag of the plant drops out of the error equation and <code>e = v (1 - ff) / Kp</code> exactly, so the simulated column has to land on the closed form to the nanometre - and at <code>ff = 1</code> it has to land on zero, whatever the gain. That last column is the control the whole table rests on: exact velocity feedforward leaves nothing for the proportional term to do at cruise, and a table without that row would pass just as well if the model were wrong in a way that scaled with Kp.</p>
+<p>On the ramp the error is not constant and the closed form is the particular solution of the error equation, <code>[tau a + (1 - ff)(v - a/Kp)]/Kp</code>: with tau = 5 ms, a = 0.200 m/s² and Kp = 20 1/s it predicts +5648.8 µm where the simulation sits at +5648.8 µm at 90% of the way up the ramp, the difference being the part of the transient still decaying. Kp from 10 to 100 1/s is the range a real position loop runs at - below 10 the axis rings, above 100 the sample rate and the resonance decide - so every row here is a machine someone has.</p>
+<h2>Limits</h2>
+<ul>
+<li><strong>The axis is rigid.</strong> There is no compliance, no resonance, no backlash and no friction anywhere in this model, so it says nothing about the frequency a real axis rings at. The gain range in the last table is the range a stiff axis tolerates; a compliant one tolerates less, and the number that decides it is not computed here.</li>
+<li><strong>The servo is one first-order lag.</strong> A real drive has a current loop inside the velocity loop, a torque limit, and a velocity estimate made by differentiating a quantised position. Only the quantisation appears here, and only as a noise figure, not as a loop.</li>
+<li><strong>Point to point only.</strong> One axis, one move, starting and ending at rest. No multi-axis interpolation, no lookahead, no corner blending, no path that has to stay on a line while two axes move at once.</li>
+<li><strong>The limits are symmetric.</strong> The same acceleration and the same jerk are used to start and to stop. A vertical axis does not have that symmetry, because gravity loads it in one direction only.</li>
+<li><strong>The error equations assume the loop has settled.</strong> <code>v/Kp</code> is a steady-state result, and the ramp form is the particular solution of the error equation; neither describes the first few milliseconds after a step, where the transient dominates and the overshoot lives.</li>
+<li><strong>One move, one direction.</strong> No reversal, so no backlash take-up and no stiction breakaway, which are usually larger than the errors computed here.</li>
+<li><strong>The encoder count is exact.</strong> One count is one count: no interpolation error, no nonlinearity across the grating, no index pulse, and the speed noise is the worst case of a one-count difference rather than a filter&#x27;s output.</li>
+</ul>
+<footer>Generated by <code>python3 -m motionlab.page</code> from the same blocks the README
+carries. Checked by <code>python3 -m motionlab.check</code>.</footer>
+</body>
+</html>
