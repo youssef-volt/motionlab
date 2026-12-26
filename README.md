@@ -1,5 +1,9 @@
 # motionlab
 
+<p align="center">
+  <img alt="ci" src="https://github.com/youssef-volt/motionlab/actions/workflows/ci.yml/badge.svg">
+</p>
+
 A servo axis asked to move somewhere has two questions to answer before it moves: how fast can it get
 there, and how far off the path is it while it tries. Both have closed forms, and this repository
 writes them out rather than tuning them.
@@ -19,7 +23,7 @@ the controller only sees a new reference every millisecond or so, and a staircas
 curve it is meant to follow by half a period.
 
 Everything below is generated from `motionlab/bench.py` and checked against it by
-`python3 -m motionlab.check`, so a number in this file that the code cannot produce fails the build.
+`python3 -m motionlab.check`, so a number in this file that the code cannot produce fails the build. That command is also the whole of `.github/workflows/ci.yml`, so the badge above is this check running on every push rather than a claim about it.
 
 ## The acceleration-limited profile
 
